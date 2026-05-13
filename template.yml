@@ -1,6 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 
+Parameters:
+  AwsCfToken:
+    Type: String
+    NoEcho: true
+    Description: Token for API auth (e.g. Cloudflare or custom); set via --parameter-overrides AwsCfToken=xxx when deploying
+
 Resources:
   FrankleWordsService:
     Type: AWS::Serverless::Api
@@ -10,9 +16,17 @@ Resources:
       StageName: Prod
       Cors:
         AllowMethods: "'OPTIONS, GET'"
-        AllowHeaders: "'Content-Type'"
+        AllowHeaders: "'Content-Type, X-CF-Token'"
         AllowOrigin: "'https://frankle.phil-code.com'"
         # AllowOrigin: "'http://localhost:3000'"
+
+      # Logging settings
+      MethodSettings:
+        - LoggingLevel: INFO
+          ResourcePath: "/*"
+          HttpMethod: "*"
+          MetricsEnabled: true
+          DataTraceEnabled: true        
 
   FrankleWordsFunction:
     Type: AWS::Serverless::Function
@@ -20,6 +34,10 @@ Resources:
       Timeout: 10
       Handler: bootstrap
       Runtime: provided.al2023
+      MemorySize: 512
+      Environment:
+        Variables:
+          AWS_CF_TOKEN: !Ref AwsCfToken  # comes from --parameter-overrides      
       Policies:
         - AWSLambdaExecute
         - SecretsManagerReadWrite

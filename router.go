@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
+	"os"
 
 	"github.com/aws/aws-lambda-go/events"
 )
@@ -15,10 +18,26 @@ type ResponseStructure struct {
 
 var headers = map[string]string{
 	"Access-Control-Allow-Origin":  OriginURL,
-	"Access-Control-Allow-Headers": "Content-Type",
+	"Access-Control-Allow-Headers": "'Content-Type, X-CF-Token'",
 }
 
 func router(ctx context.Context, req events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
+	log.Println("router() received " + req.HTTPMethod + " request")
+
+	if !localMode {
+		awsCfToken := os.Getenv("AWS_CF_TOKEN")
+
+		if awsCfToken == "" {
+			return serverError(errors.New("Error reading environment variable"))
+		}
+
+		providedCfToken := req.Headers["X-CF-Token"]
+
+		if providedCfToken != awsCfToken {
+			return clientError(http.StatusUnauthorized)
+		}
+	}
+
 	switch req.HTTPMethod {
 	case "GET":
 		return processGet(ctx, req)
